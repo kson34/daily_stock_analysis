@@ -7,12 +7,15 @@ on:
         description: 'Image tag version (e.g., v1.0.0, latest)'
         required: true
         default: 'v1.0.0'
+  push:
+    branches:
+      - local-patch
 
 permissions:
   contents: read
 
 concurrency:
-  group: docker-manual-publish-${{ github.ref }}-${{ inputs.image_tag }}
+  group: docker-manual-publish-${{ github.ref }}-${{ inputs.image_tag || github.ref_name }}
   cancel-in-progress: true
 
 env:
@@ -39,7 +42,7 @@ jobs:
 
       - name: Validate release inputs
         run: |
-          if [[ "${{ inputs.image_tag }}" =~ [[:space:]] ]]; then
+          if [[ "${{ inputs.image_tag || github.ref_name }}" =~ [[:space:]] ]]; then
             echo "image_tag must not contain spaces"
             exit 1
           fi
@@ -73,7 +76,7 @@ jobs:
         with:
           images: ${{ env.GHCR_REGISTRY }}/${{ env.GHCR_IMAGE_NAME }}
           tags: |
-            type=raw,value=${{ inputs.image_tag }}
+            type=raw,value=${{ inputs.image_tag || github.ref_name }}
             type=raw,value=latest
           flavor: |
             latest=false
@@ -85,7 +88,7 @@ jobs:
         with:
           images: ${{ env.DOCKERHUB_REGISTRY }}/${{ env.DOCKERHUB_IMAGE_NAME }}
           tags: |
-            type=raw,value=${{ inputs.image_tag }}
+            type=raw,value=${{ inputs.image_tag || github.ref_name }}
             type=raw,value=latest
           flavor: |
             latest=false
@@ -114,14 +117,14 @@ jobs:
           print('manual-smoke-ok')
           "
 
-      - name: Build and push multi-arch images
+      - name: Build and push image
         uses: docker/build-push-action@v6
         env:
           DOCKER_BUILD_RECORD_RETENTION_DAYS: '7'
         with:
           context: .
           file: docker/Dockerfile
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           push: true
           tags: |
             ${{ steps.meta-ghcr.outputs.tags }}
@@ -140,5 +143,5 @@ jobs:
           else
             echo "- Docker Hub: skipped (missing \`DOCKERHUB_TOKEN\` / \`DOCKERHUB_USERNAME\` secret)" >> "$GITHUB_STEP_SUMMARY"
           fi
-          echo "- Tags: ${{ inputs.image_tag }}, latest" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Platforms: linux/amd64, linux/arm64" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Tags: ${{ inputs.image_tag || github.ref_name }}, latest" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Platforms: linux/amd64" >> "$GITHUB_STEP_SUMMARY"
