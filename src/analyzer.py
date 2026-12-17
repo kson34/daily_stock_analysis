@@ -15,6 +15,7 @@ from contextvars import ContextVar
 import json
 import logging
 import math
+import os
 import re
 import time
 from dataclasses import dataclass, field
@@ -4279,7 +4280,15 @@ Output strictly in the following JSON format. This is a complete Decision Dashbo
             generation_config.get('max_output_tokens')
             or generation_config.get('max_tokens')
         )
-        default_max_tokens = explicit_max_tokens or 8192
+        try:
+            _analysis_max_tokens_default = int(
+                os.getenv("LLM_ANALYSIS_MAX_TOKENS", "8192") or "8192"
+            )
+        except (TypeError, ValueError):
+            _analysis_max_tokens_default = 8192
+        if _analysis_max_tokens_default < 1:
+            _analysis_max_tokens_default = 8192
+        default_max_tokens = explicit_max_tokens or _analysis_max_tokens_default
         requested_temperature = generation_config.get('temperature', 0.7)
         requested_timeout = generation_config.get("timeout")
 
